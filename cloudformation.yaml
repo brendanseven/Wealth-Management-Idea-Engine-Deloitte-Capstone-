@@ -1,0 +1,202 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: >
+  Wealth Management Idea Engine - Infrastructure as Code
+  Deploys an EC2 instance with Streamlit app, auto-configured with
+  Bedrock access for Claude AI integration.
+  Deloitte Group 2 | MSBA Capstone 2026
+
+Parameters:
+  KeyPairName:
+    Type: AWS::EC2::KeyPair::KeyName
+    Description: Name of an existing EC2 key pair for SSH access
+
+  InstanceType:
+    Type: String
+    Default: t2.micro
+    AllowedValues:
+      - t2.micro
+      - t2.small
+      - t2.medium
+    Description: EC2 instance size (t2.micro is free tier eligible)
+
+Resources:
+
+  # ── Security Group ──
+  IdeaEngineSecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: Security group for the Idea Engine Streamlit app
+      GroupName: idea-engine-sg
+      SecurityGroupIngress:
+        - IpProtocol: tcp
+          FromPort: 22
+          ToPort: 22
+          CidrIp: 0.0.0.0/0
+          Description: SSH access
+        - IpProtocol: tcp
+          FromPort: 80
+          ToPort: 80
+          CidrIp: 0.0.0.0/0
+          Description: HTTP access
+        - IpProtocol: tcp
+          FromPort: 8501
+          ToPort: 8501
+          CidrIp: 0.0.0.0/0
+          Description: Streamlit app access
+      SecurityGroupEgress:
+        - IpProtocol: -1
+          CidrIp: 0.0.0.0/0
+          Description: All outbound traffic
+      Tags:
+        - Key: Name
+          Value: idea-engine-sg
+        - Key: Project
+          Value: Deloitte-Capstone-IdeaEngine
+
+  # ── IAM Role for Bedrock Access ──
+  IdeaEngineRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: idea-engine-bedrock-role
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: ec2.amazonaws.com
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - arn:aws:iam::aws:policy/AmazonBedrockFullAccess
+        - arn:aws:iam::aws:policy/AWSMarketplaceManageSubscriptions
+        - arn:aws:iam::aws:policy/AWSMarketplaceRead-only
+      Tags:
+        - Key: Project
+          Value: Deloitte-Capstone-IdeaEngine
+
+  # ── Instance Profile (connects IAM role to EC2) ──
+  IdeaEngineInstanceProfile:
+    Type: AWS::IAM::InstanceProfile
+    Properties:
+      InstanceProfileName: idea-engine-instance-profile
+      Roles:
+        - !Ref IdeaEngineRole
+
+  # ── Elastic IP (permanent public address) ──
+  IdeaEngineElasticIP:
+    Type: AWS::EC2::EIP
+    Properties:
+      Domain: vpc
+      Tags:
+        - Key: Name
+          Value: idea-engine-eip
+        - Key: Project
+          Value: Deloitte-Capstone-IdeaEngine
+
+  # ── EC2 Instance ──
+  IdeaEngineInstance:
+    Type: AWS::EC2::Instance
+    Properties:
+      InstanceType: !Ref InstanceType
+      KeyName: !Ref KeyPairName
+      ImageId: !FindInMap [RegionAMI, !Ref 'AWS::Region', AMI]
+      IamInstanceProfile: !Ref IdeaEngineInstanceProfile
+      SecurityGroupIds:
+        - !GetAtt IdeaEngineSecurityGroup.GroupId
+      Tags:
+        - Key: Name
+          Value: idea-engine
+        - Key: Project
+          Value: Deloitte-Capstone-IdeaEngine
+      UserData:
+        Fn::Base64: !Sub |
+          #!/bin/bash
+          set -e
+          exec > /var/log/idea-engine-setup.log 2>&1
+
+          echo "=== Idea Engine Setup Starting ==="
+          echo "Timestamp: $(date)"
+
+          # Update system packages
+          apt-get update -y
+          apt-get install -y python3-pip python3-venv git
+
+          # Create app directory
+          APP_DIR=/home/ubuntu/idea-engine
+          mkdir -p $APP_DIR
+
+          # Clone the repository
+          echo "=== Cloning repository ==="
+          git clone https://github.com/brendanseven/Wealth-Management-Idea-Engine-Deloitte-Capstone-.git $APP_DIR
+          chown -R ubuntu:ubuntu $APP_DIR
+
+          # Set up Python virtual environment
+          echo "=== Setting up Python environment ==="
+          cd $APP_DIR
+          sudo -u ubuntu python3 -m venv venv
+          sudo -u ubuntu $APP_DIR/venv/bin/pip install streamlit boto3 pandas
+
+          # Create systemd service for auto-start
+          echo "=== Creating systemd service ==="
+          cat > /etc/systemd/system/idea-engine.service << 'SERVICEEOF'
+          [Unit]
+          Description=Wealth Management Idea Engine (Streamlit)
+          After=network.target
+
+          [Service]
+          Type=simple
+          User=ubuntu
+          WorkingDirectory=/home/ubuntu/idea-engine
+          ExecStart=/home/ubuntu/idea-engine/venv/bin/streamlit run app.py --server.address 0.0.0.0 --server.port 8501 --server.headless true
+          Restart=always
+          RestartSec=5
+          Environment=HOME=/home/ubuntu
+
+          [Install]
+          WantedBy=multi-user.target
+          SERVICEEOF
+
+          # Enable and start the service
+          systemctl daemon-reload
+          systemctl enable idea-engine.service
+          systemctl start idea-engine.service
+
+          echo "=== Idea Engine Setup Complete ==="
+          echo "App should be accessible on port 8501"
+
+  # ── Associate Elastic IP with Instance ──
+  IdeaEngineEIPAssociation:
+    Type: AWS::EC2::EIPAssociation
+    Properties:
+      AllocationId: !GetAtt IdeaEngineElasticIP.AllocationId
+      InstanceId: !Ref IdeaEngineInstance
+
+# ── Region to AMI Mapping (Ubuntu 24.04 LTS) ──
+Mappings:
+  RegionAMI:
+    us-east-1:
+      AMI: ami-0a0e5d9c7acc336f1
+    us-east-2:
+      AMI: ami-0ea3c35c5c3284d82
+    us-west-2:
+      AMI: ami-05d38da78ce859165
+
+Outputs:
+  PublicIP:
+    Description: Permanent public IP address of the Idea Engine server
+    Value: !Ref IdeaEngineElasticIP
+
+  AppURL:
+    Description: URL to access the Idea Engine
+    Value: !Sub 'http://${IdeaEngineElasticIP}:8501'
+
+  SSHCommand:
+    Description: SSH command to connect to the server
+    Value: !Sub 'ssh -i your-key.pem ubuntu@${IdeaEngineElasticIP}'
+
+  SetupLog:
+    Description: Check setup progress with this command
+    Value: 'ssh into the instance and run: sudo cat /var/log/idea-engine-setup.log'
+
+  InstanceId:
+    Description: EC2 Instance ID
+    Value: !Ref IdeaEngineInstance

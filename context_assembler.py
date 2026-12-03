@@ -6,9 +6,12 @@ formats them into structured context for the LLM prompt.
 
 import pandas as pd
 import json
+from pathlib import Path
+
+DATA_DIR = Path(__file__).resolve().parent / "data"
 
 
-def load_competitor_data(filepath="competitor_tracker_merged.csv"):
+def load_competitor_data(filepath=DATA_DIR / "competitor_tracker_merged.csv"):
     df = pd.read_csv(filepath, parse_dates=["launch_date"])
     return df
 
@@ -119,7 +122,7 @@ TREND_SYNTHESIS = """KEY COMPETITIVE TRENDS OBSERVED ACROSS ALL 10 FIRMS:
 """
 
 
-def build_full_context(competitor_csv_path="competitor_tracker_merged.csv"):
+def build_full_context(competitor_csv_path=DATA_DIR / "competitor_tracker_merged.csv"):
     """Build the complete context string to inject into the LLM prompt."""
     
     df = load_competitor_data(competitor_csv_path)
@@ -191,14 +194,14 @@ if __name__ == "__main__":
     context = build_full_context()
     
     # Save the context for inspection
-    with open("/home/claude/market_context.txt", "w") as f:
+    with open(DATA_DIR / "market_context.txt", "w") as f:
         f.write(context)
     print(f"Market context saved ({len(context)} chars)")
     
     # Build the full system prompt
     system_prompt = build_system_prompt_with_context(context)
     
-    with open("/home/claude/system_prompt_with_data.txt", "w") as f:
+    with open(DATA_DIR / "system_prompt_with_data.txt", "w") as f:
         f.write(system_prompt)
     print(f"System prompt saved ({len(system_prompt)} chars)")
     
@@ -213,7 +216,7 @@ if __name__ == "__main__":
         "firms_covered": 10
     }
     
-    with open("/home/claude/data_config.json", "w") as f:
+    with open(DATA_DIR / "data_config.json", "w") as f:
         json.dump(config, f, indent=2)
     print("Data config saved")
     

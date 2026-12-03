@@ -47,9 +47,8 @@ The app works without Bedrock access using the pre-built scenarios. Select "Pre-
 .
 ├── app.py                          # Main Streamlit application (entry point)
 ├── context_assembler.py            # Formats market data into LLM prompt context
-├── generate_scenarios.py           # Script that generated pre-built scenario data
 ├── requirements.txt                # Python dependencies
-├── cloudformation.yaml             # AWS CloudFormation IaC template
+├── cloudformation.yaml             # AWS CloudFormation IaC template (hand-written, deployable)
 │
 ├── data/
 │   ├── competitor_tracker_merged.csv   # 49 competitor product launches (10 firms, Sep 2024-Mar 2026)
@@ -64,7 +63,9 @@ The app works without Bedrock access using the pre-built scenarios. Select "Pre-
 ├── docs/
 │   ├── data-dictionary.md              # Field definitions for all data files
 │   ├── api-usage.md                    # LLM prompt engineering and API integration notes
-│   └── aws-deployment.md              # AWS deployment instructions
+│   ├── aws-deployment.md              # AWS deployment instructions
+│   ├── project-summary.md             # Architecture, known issues, future work
+│   └── presentation-scripts.docx      # Capstone presentation scripts
 │
 └── README.md
 ```
@@ -75,7 +76,6 @@ The app works without Bedrock access using the pre-built scenarios. Select "Pre-
 |------|---------|
 | `app.py` | Main application. Streamlit UI with pre-built scenarios, live AI generation via Bedrock, thematic hierarchy view, DVF scoring with adjustable weights, and interactive feedback loop. |
 | `context_assembler.py` | Reads competitor tracker and macro data, formats them into structured context that gets injected into the LLM prompt. Ensures AI-generated ideas are grounded in real market intelligence. |
-| `generate_scenarios.py` | The script used to generate the pre-built demo scenarios. Contains the full LLM system prompt and two complete scenario outputs. |
 | `competitor_tracker_merged.csv` | Real competitor data: 49 product launches across JP Morgan, Morgan Stanley, Merrill Lynch, Schwab, Fidelity, UBS, Wells Fargo, Goldman Sachs, Raymond James, and Edward Jones. |
 | `idea_engine_scenarios.json` | Pre-generated output from the Idea Engine: two market scenarios with 13 total product ideas, each with DVF scores, justifications, risks, and next steps. |
 | `hierarchy_and_feedback.json` | Thematic hierarchy organization for both scenarios, plus deep-dive feedback data (product variations, segment adaptations, implementation plans) for select ideas. |

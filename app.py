@@ -2,6 +2,9 @@ import streamlit as st
 import json
 import pandas as pd
 import boto3
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent
 
 # ── Page Config ──
 st.set_page_config(
@@ -84,13 +87,13 @@ st.markdown("""
 # ── Load Data ──
 @st.cache_data
 def load_scenarios():
-    with open("idea_engine_scenarios.json", "r") as f:
+    with open(ROOT / "results" / "idea_engine_scenarios.json", "r") as f:
         return json.load(f)
 
 @st.cache_data
 def load_hierarchy_and_feedback():
     try:
-        with open("hierarchy_and_feedback.json", "r") as f:
+        with open(ROOT / "results" / "hierarchy_and_feedback.json", "r") as f:
             return json.load(f)
     except FileNotFoundError:
         return {"hierarchies": [], "feedback": {}}
@@ -110,7 +113,7 @@ def get_bedrock_client():
 @st.cache_data
 def load_market_context():
     try:
-        with open("market_context.txt", "r") as f:
+        with open(ROOT / "data" / "market_context.txt", "r") as f:
             return f.read()
     except FileNotFoundError:
         return ""
